@@ -5,6 +5,9 @@ module.exports = {
     CLIENT_ID: "1558576662340313100",
     GUILD_ID: "1542137972852523090",
     PREFIX: "!",
+
+    // Yeni gelen herkese otomatik verilecek rolün ID'si (Rol sağ tık > ID'yi Kopyala)
+    AUTO_ROLE_ID: process.env.AUTO_ROLE_ID || "OTO_ROL_ID_BURAYA",
     
     // Hem seni hem de mevcut kurucu ID'sini ekledik
     OWNER_ID: [
@@ -14,7 +17,7 @@ module.exports = {
 
     SERVER: {
         NAME: "TürkiyeCraft",
-        IP: "play.turkiyecraft.com.tr",
+        IP: "turkiyecraft.mangoohost.live",
         PORT: 25565,
         VERSION: "1.19+ (Java & Bedrock)",
         ICON_URL: "https://cdn.discordapp.com/attachments/1542146154181951498/1562142076014166138/image_f2a40f2b.jpg",
@@ -65,7 +68,7 @@ module.exports = {
     },
 
     STATUS_MESSAGES: [
-        "🌐 play.turkiyecraft.com.tr",
+        "🌐 turkiyecraft.mangoohost.live",
         "💎 Türkiye'nin En Kaliteli Sunucusu!",
         "🛠️ 7/24 Aktif Destek Sistemi",
         "📈 Bot Aktif | Yardim için !yardım"
