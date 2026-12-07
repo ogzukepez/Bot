@@ -3,6 +3,28 @@ const CONFIG = require('./config');
 
 const userSpamMap = new Map();
 
+// OTO MUTE: 10 dk içinde 3 ihlal (reklam/küfür/caps) = 10 dk susturma
+const strikeMap = new Map();
+const STRIKE_LIMIT = 3;
+const STRIKE_WINDOW = 10 * 60 * 1000;
+const MUTE_DURATION = 10 * 60 * 1000;
+
+function addStrike(message) {
+    const now = Date.now();
+    const strikes = (strikeMap.get(message.author.id) || []).filter(t => now - t < STRIKE_WINDOW);
+    strikes.push(now);
+    strikeMap.set(message.author.id, strikes);
+
+    if (strikes.length >= STRIKE_LIMIT) {
+        strikeMap.delete(message.author.id);
+        message.member?.timeout(MUTE_DURATION, 'Otomatik Mute: tekrarlayan kural ihlali').then(() => {
+            message.channel.send(`🔇 ${message.author} tekrarlayan kural ihlali nedeniyle **10 dakika** susturuldu.`).catch(() => {});
+            const logChannel = message.guild.channels.cache.get(CONFIG.CHANNELS.LOG_PUNISH);
+            if (logChannel) logChannel.send(`🔇 **Oto Mute:** ${message.author} (\`${message.author.id}\`) 10 dk susturuldu. (3 ihlal)`).catch(() => {});
+        }).catch(() => {});
+    }
+}
+
 function checkSecurityViolations(message) {
     if (!message.guild || message.author.bot) return false;
     
@@ -10,7 +32,7 @@ function checkSecurityViolations(message) {
     const isStaff = message.member?.permissions.has(PermissionsBitField.Flags.ManageMessages) ||
                     message.member?.roles.cache.has(CONFIG.ROLES.YETKILI_EKIBI) ||
                     message.member?.roles.cache.has(CONFIG.ROLES.YONETICI) ||
-                    message.author.id === CONFIG.OWNER_ID;
+                    CONFIG.OWNER_ID.includes(message.author.id);
     if (isStaff) return false;
 
     const text = message.content;
@@ -19,7 +41,7 @@ function checkSecurityViolations(message) {
     // 1. Reklam Koruması
     const inviteRegex = /(https?:\/\/)?(www\.)?(discord\.(gg|io|me|li)|discordapp\.com\/invite|discord\.com\/invite)\/[a-zA-Z0-9]+/gi;
     if (inviteRegex.test(text)) {
-        message.delete().catch(() => {});
+        message.delete().catch(() => {}); addStrike(message);
         message.channel.send(`⚠️ ${message.author}, sunucuda reklam yapmak kesinlikle yasaktır!`).then(m => setTimeout(() => m.delete().catch(() => {}), 4000));
         if (logChannel) {
             logChannel.send({
@@ -41,7 +63,7 @@ function checkSecurityViolations(message) {
     const normalizedText = text.toLowerCase().replace(/[^a-zçğışöü0-9]/g, '');
     const kufurRegex = /(o[çc]|a[mq]|amk|sik[ie]?|pi[çc]|yarra[kğ]|kahpe|orospu|g[öo]t[uü]?)/gi;
     if (kufurRegex.test(normalizedText)) {
-        message.delete().catch(() => {});
+        message.delete().catch(() => {}); addStrike(message);
         message.channel.send(`⚠️ ${message.author}, lütfen küfür ve argo sözcükler kullanmayınız!`).then(m => setTimeout(() => m.delete().catch(() => {}), 4000));
         if (logChannel) {
             logChannel.send({
@@ -64,7 +86,7 @@ function checkSecurityViolations(message) {
     if (cleanLetters.length >= 8) {
         const upperCount = cleanLetters.replace(/[^A-ZÇĞİÖŞÜ]/g, '').length;
         if ((upperCount / cleanLetters.length) >= 0.70) {
-            message.delete().catch(() => {});
+            message.delete().catch(() => {}); addStrike(message);
             message.channel.send(`⚠️ ${message.author}, lütfen büyük harf kullanımını sınırlandırın!`).then(m => setTimeout(() => m.delete().catch(() => {}), 4000));
             return true;
         }
