@@ -358,6 +358,12 @@ client.on('messageUpdate', async (oldMsg, newMsg) => {
 
 // HOŞ GELDİN
 client.on('guildMemberAdd', async (member) => {
+
+    // OTO ROL
+    if (CONFIG.AUTO_ROLE_ID && !CONFIG.AUTO_ROLE_ID.includes('BURAYA')) {
+        await member.roles.add(CONFIG.AUTO_ROLE_ID, 'Otomatik rol').catch(err => console.error('[HATA] Oto rol:', err.message));
+    }
+
     const welcomeChannel = member.guild.channels.cache.get(CONFIG.CHANNELS.WELCOME);
     if (!welcomeChannel) return;
 
