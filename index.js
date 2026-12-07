@@ -22,10 +22,19 @@ const fs = require('fs');
 const express = require('express');
 
 const CONFIG = require('./config');
-// ===== BOT TOKEN BURADA =====
-const BOT_TOKEN = 'MTU1ODU3NjY2MjM0MDMxMzEwMA.GbpMPb.lj-mj48i3o5Uq2Dx-I5bNVjwOPJjm86ugtjFT0';
+
+// Token'ı çalışma ortamı değişkenlerinden al
+const rawToken =
+    process.env.DISCORD_TOKEN ||
+    process.env.DISCORD_BOT_TOKEN ||
+    process.env.BOT_TOKEN ||
+    process.env.TOKEN ||
+    CONFIG.TOKEN ||
+    '';
+
+const BOT_TOKEN = typeof rawToken === 'string' ? rawToken.trim() : '';
 CONFIG.TOKEN = BOT_TOKEN;
-// ============================
+
 const { checkSecurityViolations } = require('./security');
 const { buildAllPanels } = require('./panels');
 
@@ -44,14 +53,14 @@ app.listen(PORT, () => {
 // Yönetici Rolü ve Admin Doğrulama Fonksiyonu
 function hasAdminPower(member) {
     if (!member) return false;
-    const isOwner = Array.isArray(CONFIG.OWNER_ID) 
-        ? CONFIG.OWNER_ID.includes(member.id) 
+    const isOwner = Array.isArray(CONFIG.OWNER_ID)
+        ? CONFIG.OWNER_ID.includes(member.id)
         : member.id === CONFIG.OWNER_ID;
 
     return isOwner ||
-           member.roles.cache.has(CONFIG.ROLES.YONETICI) ||
-           member.roles.cache.has(CONFIG.ROLES.KURUCU) ||
-           member.permissions.has(PermissionsBitField.Flags.Administrator);
+        member.roles.cache.has(CONFIG.ROLES.YONETICI) ||
+        member.roles.cache.has(CONFIG.ROLES.KURUCU) ||
+        member.permissions.has(PermissionsBitField.Flags.Administrator);
 }
 
 // Seviye Veri Tabanı
@@ -121,7 +130,7 @@ const slashCommands = [
 client.once('ready', async () => {
     console.log(`[TÜRKIYECRAFT] ${client.user.tag} başarıyla başlatıldı!`);
 
-    if (CONFIG.TOKEN) {
+    if (CONFIG.TOKEN && CONFIG.CLIENT_ID && CONFIG.GUILD_ID) {
         try {
             const rest = new REST({ version: '10' }).setToken(CONFIG.TOKEN);
             await rest.put(Routes.applicationGuildCommands(CONFIG.CLIENT_ID, CONFIG.GUILD_ID), { body: [] });
@@ -209,7 +218,7 @@ client.on('messageCreate', async (message) => {
         saveXP();
         const curLevel = xpData[userId].level;
         message.channel.send(`🎉 Tebrikler ${message.author}! Seviye atladın: **Seviye ${curLevel}**`).then(m => setTimeout(() => m.delete().catch(() => {}), 5000));
-        for (const [key, val] of Object.entries(CONFIG.ROLES.LEVEL_ROLES)) {
+        for (const [, val] of Object.entries(CONFIG.ROLES.LEVEL_ROLES || {})) {
             if (curLevel >= val.level && !message.member.roles.cache.has(val.id)) {
                 message.member.roles.add(val.id).catch(() => {});
             }
@@ -293,8 +302,8 @@ client.on('messageCreate', async (message) => {
 
     // !stop, !start, !reload (Sadece Sahipler)
     if (['stop', 'start', 'reload'].includes(cmd)) {
-        const isOwner = Array.isArray(CONFIG.OWNER_ID) 
-            ? CONFIG.OWNER_ID.includes(message.author.id) 
+        const isOwner = Array.isArray(CONFIG.OWNER_ID)
+            ? CONFIG.OWNER_ID.includes(message.author.id)
             : message.author.id === CONFIG.OWNER_ID;
 
         if (!isOwner) {
@@ -318,7 +327,7 @@ client.on('messageCreate', async (message) => {
     // !paneller-kur
     if (cmd === 'paneller-kur') {
         if (!hasAdminPower(message.member)) return message.reply('❌ Bu işlem için Yönetici yetkisi gereklidir.');
-        buildAllPanels(message.guild);
+        await buildAllPanels(message.guild);
         return message.reply('✅ Bütün sistem panelleri başarıyla yüklendi.');
     }
 });
@@ -361,7 +370,7 @@ client.on('guildMemberAdd', async (member) => {
     const welcomeChannel = member.guild.channels.cache.get(CONFIG.CHANNELS.WELCOME);
     if (!welcomeChannel) return;
 
-    let inviterText = "Keşif / Özel Bağlantı";
+    let inviterText = 'Keşif / Özel Bağlantı';
     try {
         const newInvites = await member.guild.invites.fetch();
         const usedInvite = newInvites.find(i => (invitesCache.get(i.code) || 0) < i.uses);
@@ -375,7 +384,8 @@ client.on('guildMemberAdd', async (member) => {
         .setColor('#2ecc71')
         .setAuthor({ name: `${CONFIG.SERVER.NAME} Topluluğuna Hoş Geldin!`, iconURL: member.user.displayAvatarURL() })
         .setThumbnail(CONFIG.SERVER.ICON_URL)
-        .setDescription(`Selam ${member}! Sunucumuzun büyüyen bir parçası olduğun için mutluyuz.\n\n` +
+        .setDescription(
+            `Selam ${member}! Sunucumuzun büyüyen bir parçası olduğun için mutluyuz.\n\n` +
             `📜 Kurallarımızı <#${CONFIG.CHANNELS.RULES}> kanalından okumayı unutma!\n` +
             `🔗 Minecraft Adresimiz: \`${CONFIG.SERVER.IP}\`\n\n` +
             `🎯 **Geliş Yolu:** \`${inviterText}\``
@@ -491,7 +501,8 @@ client.on('interactionCreate', async (interaction) => {
                 .setColor('#f1c40f')
                 .setAuthor({ name: '🎉 ÇEKİLİŞ BAŞLADI 🎉', iconURL: CONFIG.SERVER.ICON_URL })
                 .setTitle(odul)
-                .setDescription(`Aşağıdaki butona basarak çekilişe katılabilirsiniz!\n\n` +
+                .setDescription(
+                    `Aşağıdaki butona basarak çekilişe katılabilirsiniz!\n\n` +
                     `👑 **Kazanan Sayısı:** \`${kazanan}\`\n` +
                     `⏰ **Bitiş:** <t:${bitisZamani}:R>`
                 )
@@ -539,18 +550,18 @@ client.on('interactionCreate', async (interaction) => {
     if (interaction.isStringSelectMenu()) {
         if (interaction.customId === 'select_quick_reply') {
             const val = interaction.values[0];
-            let title = "", desc = "", color = "#2ecc71";
+            let title = '', desc = '', color = '#2ecc71';
             if (val === 'cozuldu') {
-                title = "✅ Destek Talebi Çözüldü";
-                desc = "Talebiniz kapsamında gerekli kontroller tamamlandı.\nSorununuz çözüldüyse talep kapatılabilir.";
+                title = '✅ Destek Talebi Çözüldü';
+                desc = 'Talebiniz kapsamında gerekli kontroller tamamlandı.\nSorununuz çözüldüyse talep kapatılabilir.';
             } else if (val === 'kanit') {
-                title = "📷 Kanıt ve Bilgi Talebi";
-                desc = "Durumu doğrulayabilmemiz adına ekran görüntüsü veya video kaydı iletmenizi rica ederiz.";
-                color = "#3498db";
+                title = '📷 Kanıt ve Bilgi Talebi';
+                desc = 'Durumu doğrulayabilmemiz adına ekran görüntüsü veya video kaydı iletmenizi rica ederiz.';
+                color = '#3498db';
             } else if (val === 'yonetim') {
-                title = "⏳ İnceleme Başlatıldı";
-                desc = "Konu üst düzey yöneticilerimize aktarılmıştır, lütfen sabırla bekleyiniz.";
-                color = "#f1c40f";
+                title = '⏳ İnceleme Başlatıldı';
+                desc = 'Konu üst düzey yöneticilerimize aktarılmıştır, lütfen sabırla bekleyiniz.';
+                color = '#f1c40f';
             }
 
             const replyEmbed = new EmbedBuilder()
@@ -638,13 +649,21 @@ client.on('interactionCreate', async (interaction) => {
 
         if (customId === 'btn_create_suggestion') {
             const modal = new ModalBuilder().setCustomId('modal_suggestion').setTitle('Öneri Bildir');
-            modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('s_text').setLabel('Öneriniz').setStyle(TextInputStyle.Paragraph).setRequired(true)));
+            modal.addComponents(
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('s_text').setLabel('Öneriniz').setStyle(TextInputStyle.Paragraph).setRequired(true)
+                )
+            );
             return interaction.showModal(modal);
         }
 
         if (customId === 'btn_create_bug') {
             const modal = new ModalBuilder().setCustomId('modal_bug').setTitle('Hata Bildir');
-            modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('b_text').setLabel('Karşılaştığınız Hata').setStyle(TextInputStyle.Paragraph).setRequired(true)));
+            modal.addComponents(
+                new ActionRowBuilder().addComponents(
+                    new TextInputBuilder().setCustomId('b_text').setLabel('Karşılaştığınız Hata').setStyle(TextInputStyle.Paragraph).setRequired(true)
+                )
+            );
             return interaction.showModal(modal);
         }
 
@@ -694,7 +713,7 @@ client.on('interactionCreate', async (interaction) => {
         if (customId === 'modal_suggestion') {
             const text = fields.getTextInputValue('s_text');
             const sugCh = guild.channels.cache.get(CONFIG.CHANNELS.ONERI_LISTE);
-            
+
             const embed = new EmbedBuilder()
                 .setColor('#3498db')
                 .setAuthor({ name: `${member.user.tag} Tarafından Öneri`, iconURL: member.user.displayAvatarURL() })
@@ -704,8 +723,8 @@ client.on('interactionCreate', async (interaction) => {
 
             if (sugCh) {
                 const msg = await sugCh.send({ embeds: [embed] });
-                await msg.react('👍');
-                await msg.react('👎');
+                await msg.react('👍').catch(() => {});
+                await msg.react('👎').catch(() => {});
             }
             return interaction.reply({ content: '✅ Öneriniz başarıyla öneri kanalına gönderildi.', ephemeral: true });
         }
@@ -714,7 +733,7 @@ client.on('interactionCreate', async (interaction) => {
         if (customId === 'modal_bug') {
             const text = fields.getTextInputValue('b_text');
             const bugCh = guild.channels.cache.get(CONFIG.CHANNELS.HATA_LISTE);
-            
+
             const embed = new EmbedBuilder()
                 .setColor('#e74c3c')
                 .setAuthor({ name: `${member.user.tag} Hata Bildirimi`, iconURL: member.user.displayAvatarURL() })
@@ -756,7 +775,7 @@ client.on('interactionCreate', async (interaction) => {
             const issue = fields.getTextInputValue('t_issue');
 
             const ticketChannelName = `talep-${member.user.username}`.toLowerCase().replace(/[^a-z0-9]/g, '');
-            
+
             try {
                 const ticketChannel = await guild.channels.create({
                     name: ticketChannelName,
@@ -797,4 +816,12 @@ client.on('interactionCreate', async (interaction) => {
 });
 
 // Bot Giriş İşlemi
-client.login('MTU1ODU3NjY2MjM0MDMxMzEwMA.GbpMPb.lj-mj48i3o5Uq2Dx-I5bNVjwOPJjm86ugtjFT0');
+if (!BOT_TOKEN) {
+    console.error('[HATA] Geçerli bir Discord bot tokeni bulunamadı! DISCORD_TOKEN ortam değişkenini ayarlayın.');
+    process.exit(1);
+}
+
+client.login(BOT_TOKEN).catch((err) => {
+    console.error('[HATA] Discord girişi başarısız:', err.message);
+    process.exit(1);
+});
